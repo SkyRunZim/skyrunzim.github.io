@@ -4,6 +4,10 @@
 const SHELL = 'shell-v21';
 const TILES = 'tiles-v2';
 const RC = 'rc-config';   // race control settings the app leaves here for notifications
+// Other sites on this address that are not the runner app, left to the internet:
+// the organisers' dashboard (and dashboard-sample.html) and the Runner Archive
+// (its own repo, SkyRunZim/runner-archive, published at /runner-archive/).
+const NOT_APP = /^\/(dashboard|runner-archive)/;
 const CORE = [
   './', 'index.html', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
@@ -41,8 +45,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  // The organisers' dashboard pages are separate from the runner app: always from the internet.
-  if (/\/dashboard/.test(new URL(req.url).pathname)) return;
+  if (NOT_APP.test(new URL(req.url).pathname)) return;
 
   // Map tiles: from the phone first; fetch and keep any that are missing.
   if (/\/tiles[\w-]*\//.test(req.url) && req.url.endsWith('.webp')) {
@@ -108,7 +111,7 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const app = wins.find(c => !/\/dashboard/.test(new URL(c.url).pathname));
+    const app = wins.find(c => !NOT_APP.test(new URL(c.url).pathname));
     if (app) { await app.focus(); app.postMessage('check-messages'); }
     else await self.clients.openWindow('./');
   })());

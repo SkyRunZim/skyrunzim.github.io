@@ -132,6 +132,19 @@ try {
     check('The updated route stays on the phone with no signal', await page.evaluate(() => course && course.info.version === 2 && course.info.distanceKm === 25),
       await page.evaluate(() => course && JSON.stringify({ v: course.info.version, km: course.info.distanceKm })));
     await ctx.setOffline(false);
+    // Other sites on this address (the Runner Archive, the dashboard) are left
+    // to the internet, not answered with the runner app. The local test server
+    // has no archive, so the internet's answer is its "not found".
+    const res = await page.goto(URL + 'runner-archive/');
+    check('The Runner Archive address is not taken over by the runner app', res.status() === 404 && !(await page.title()).includes('SkyRunZim'),
+      `${res.status()} ${await page.title()}`);
+    const sample = await page.goto(URL + 'dashboard-sample.html');
+    check('The dashboard sample page is not taken over either', !!sample && !(await page.content()).includes('id="boot"'));
+    await ctx.setOffline(true);
+    await page.goto(URL);
+    await page.waitForFunction(() => course && course.info, null, { timeout: 15000 }).catch(() => {});
+    check('The runner app itself still opens with no signal', await page.evaluate(() => !!(course && course.info)));
+    await ctx.setOffline(false);
     await ctx.close();
   }
 
