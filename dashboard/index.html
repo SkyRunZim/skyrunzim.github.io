@@ -713,6 +713,7 @@ function show(v, fromHistory) {
   document.querySelectorAll('.view').forEach(s => (s.hidden = s.id !== 'view-' + v));
   if (v === 'overview') drawChart();
   if (v === 'course') courseMap.open();
+  if (v === 'messages' && !fromHistory) try { if (current) loadMsgs(); } catch {}   // fresh read counts (current is set once signed in)
 }
 
 // ---- Start list ----
@@ -1267,7 +1268,21 @@ db.auth.onAuthStateChange((_event, session) => {
   current = id;
   setTimeout(() => signedIn(session), 0);
 });
-// Every minute: a fresh copy in case a live update was missed, and new "last seen" times.
-setInterval(() => { if (current) { loadAll(); loadMsgs(); } }, 60000);
+// A fresh full copy of every runner is the dashboard's biggest download (and
+// Supabase egress). Live updates already bring each change as it happens, so
+// the full copy is only a safety net: every 10 minutes while live, every
+// minute when not live, and never while the tab is hidden (a dashboard left
+// open in a background tab all day was most of the egress). Coming back to
+// the tab catches up straight away. "Last seen" times are redrawn every
+// minute without downloading anything.
+let lastFull = Date.now();
+function refreshTick(back) {
+  if (!current || document.hidden) return;
+  const gap = back ? 2 * 60e3 : live ? 10 * 60e3 - 5e3 : 60e3 - 5e3;
+  if (Date.now() - lastFull >= gap) { lastFull = Date.now(); loadAll(); loadMsgs(); }
+  else if (phones.length) renderAll();
+}
+setInterval(() => refreshTick(false), 60000);
+document.addEventListener('visibilitychange', () => refreshTick(true));
 </script>
 </body></html>

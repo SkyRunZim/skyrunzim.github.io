@@ -188,7 +188,7 @@ try {
     await page.waitForFunction(() => course && course.info);
     check('After accepting, it is not asked again', !(await page.locator('#setup').isVisible()));
     await page.click('#menuBtn'); await page.waitForTimeout(300);
-    check('The menu shows when the form was accepted', /Indemnity form\s*Accepted \d+ Nov 2026/.test(await text(page, '#raceText')), await text(page, '#raceText'));
+    check('The menu shows when the form was accepted', /Indemnity form\s*Accepted \d+ [A-Z][a-z]{2,3} 20\d\d/.test(await text(page, '#raceText')), await text(page, '#raceText'));
     check('No errors (indemnity on opening)', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }

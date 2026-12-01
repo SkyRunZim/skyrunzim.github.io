@@ -310,6 +310,28 @@ try {
     await page.click('[data-view-issue="0"]');
     await page.goBack();
     check('The phone or browser Back button returns to the overview', await page.locator('#view-overview').isVisible());
+
+    // Egress: the full download of every runner is a safety net, not a stream.
+    const pulls = await page.evaluate(() => {
+      let n = 0; const real = loadAll; loadAll = async () => { n++; };
+      const was = { current, live, lastFull }; current = 'someone';
+      const tick = (opts) => { live = opts.live; lastFull = Date.now() - opts.ago; Object.defineProperty(document, 'hidden', { value: opts.hidden, configurable: true }); const b = n; refreshTick(!!opts.back); return n - b; };
+      const out = {
+        liveRecent: tick({ live: true, ago: 3 * 60e3, hidden: false }),
+        liveTenMin: tick({ live: true, ago: 10 * 60e3, hidden: false }),
+        notLive: tick({ live: false, ago: 61e3, hidden: false }),
+        hidden: tick({ live: false, ago: 60 * 60e3, hidden: true }),
+        backAfterLong: tick({ live: true, ago: 5 * 60e3, hidden: false, back: true }),
+        backQuick: tick({ live: true, ago: 30e3, hidden: false, back: true }),
+      };
+      delete document.hidden; loadAll = real; ({ current, live, lastFull } = was);
+      return out;
+    });
+    check('Live: no full download 3 minutes after the last one', pulls.liveRecent === 0, JSON.stringify(pulls));
+    check('Live: one full download every 10 minutes', pulls.liveTenMin === 1);
+    check('Not live: a full download every minute, as before', pulls.notLive === 1);
+    check('A hidden dashboard tab downloads nothing', pulls.hidden === 0);
+    check('Coming back to the tab catches up, unless it was only seconds', pulls.backAfterLong === 1 && pulls.backQuick === 0);
   }
   check('No page errors', errors.length === 0, errors.join(' | '));
 } catch (err) {
